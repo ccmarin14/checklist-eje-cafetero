@@ -73,6 +73,23 @@
   .summary{display:flex;align-items:center;gap:16px}
   .summary h2{margin:0;font-size:1.25rem}
   .summary .hi{font-size:.9rem;color:var(--muted);margin-top:2px}
+  .bars{display:grid;gap:14px;margin-top:14px}
+  .pb-top{display:flex;justify-content:space-between;align-items:baseline;font-weight:800;font-size:.92rem}
+  .pb-top span:last-child{color:var(--muted);font-size:.82rem}
+  .pb{position:relative;height:16px;border-radius:999px;background:var(--line);margin-top:6px;overflow:visible}
+  .pb i{display:block;height:100%;border-radius:999px;transition:width .7s cubic-bezier(.2,.8,.2,1);min-width:16px}
+  .pb.tengo i{background:linear-gradient(90deg,#7fb2e0,#2f6fab)}
+  .pb.listo i{background:linear-gradient(90deg,#8fd0a1,#2f7d4f)}
+  .pb .rider{position:absolute;top:50%;transform:translate(-50%,-55%);font-size:1.35rem;transition:left .7s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 2px 2px rgba(0,0,0,.15))}
+  .pb .goal{position:absolute;right:-4px;top:50%;transform:translate(50%,-55%);font-size:1.2rem}
+  .pb.listo{margin-right:14px}
+  .stick{position:sticky;top:0;z-index:10;padding-top:6px;margin:0 -4px 14px;padding-left:4px;padding-right:4px}
+  .stick .nav{position:static;margin:0}
+  .slim{display:flex;align-items:center;gap:10px;margin:8px 10px 0;font-size:.78rem;font-weight:800;color:var(--muted)}
+  .slim .tr{flex:1;height:8px;border-radius:999px;background:rgba(0,0,0,.08);overflow:hidden}
+  .slim .tr i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#8fd0a1,#2f7d4f);transition:width .6s}
+  .person .pmini{height:6px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:6px;width:160px;max-width:100%}
+  .person .pmini i{display:block;height:100%;background:var(--c);border-radius:999px}
   .rings{display:flex;gap:14px;margin-left:auto}
   .ring{position:relative;width:70px;text-align:center;font-size:.72rem;font-weight:700;color:var(--muted)}
   .ring svg{width:64px;height:64px;transform:rotate(-90deg)}
@@ -407,7 +424,14 @@ function render(keepScroll) {
   if (estado.admin) pantallaAdmin();
   else if (!estado.yo) pantallaPersona();
   else {
-    app.append(nav());
+    const vp = estado.vista === "mia" ? estado.yo : estado.vista;
+    const dv = estado.listas[vp];
+    const stick = el("div", { class: "stick" }, nav());
+    if (dv && dv.armada && !estado.editarSel) {
+      const c = contar(dv), pct = c.n ? Math.round(c.listo / c.n * 100) : 0;
+      stick.append(el("div", { class: "slim" }, el("span", {}, (vp === estado.yo ? "Tu maleta" : "Maleta de " + vp)), el("span", { class: "tr" }, el("i", { style: { width: pct + "%" } })), el("span", {}, pct + "%")));
+    }
+    app.append(stick);
     if (estado.vista === "mia") {
       const d = miData();
       if (!d.armada || estado.editarSel) pantallaSeleccion(d); else pantallaLista(estado.yo, d, true);
@@ -428,11 +452,11 @@ function pantallaPersona() {
     el("p", { class: "muted" }, "Toca tu nombre. Puedes ver las listas de los demás, pero solo cambiar la tuya."),
     el("div", { class: "people" }, PERSONAS.map(p => {
       const d = estado.listas[p];
-      let st = "Todavía no arma su lista";
-      if (d && d.armada) { const c = contar(d); st = c.listo + " de " + c.n + " cosas empacadas"; }
+      let st = "Todavía no arma su lista", pct = 0;
+      if (d && d.armada) { const c = contar(d); st = c.listo + " de " + c.n + " cosas empacadas"; pct = c.n ? c.listo / c.n * 100 : 0; }
       return el("button", { class: "person", style: { "--c": COLOR[p] }, onclick: () => {
         estado.yo = p; estado.vista = "mia"; localStorage.setItem("eje_persona", p); render(); window.scrollTo(0, 0);
-      } }, ava(p), el("span", {}, el("div", { class: "nm" }, p), el("div", { class: "st" }, st)), el("span", { class: "go" }, "›"));
+      } }, ava(p), el("span", { style: { flex: "1" } }, el("div", { class: "nm" }, p), el("div", { class: "st" }, st), el("div", { class: "pmini" }, el("i", { style: { width: pct + "%" } }))), el("span", { class: "go" }, "›"));
     }))));
 }
 
@@ -512,6 +536,13 @@ function pantallaSeleccion(d) {
   document.body.classList.add("has-dock");
 }
 
+function barra(tipo, txt, val, n) {
+  const pct = n ? Math.round(val / n * 100) : 0;
+  const pb = el("div", { class: "pb " + tipo, role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(n), "aria-valuenow": String(val), "aria-label": txt },
+    el("i", { style: { width: pct + "%" } }));
+  if (tipo === "listo") pb.append(el("span", { class: "rider", style: { left: Math.max(pct, 4) + "%" } }, "🚌"), el("span", { class: "goal" }, "☕"));
+  return el("div", {}, el("div", { class: "pb-top" }, el("span", {}, txt), el("span", {}, val + " de " + n + " · " + pct + "%")), pb);
+}
 function anillo(val, n, color, txt) {
   const r = 27, C = 2 * Math.PI * r, pct = n ? val / n : 0;
   const wrap = el("div", { class: "ring" });
@@ -544,7 +575,8 @@ function pantallaLista(persona, d, editable) {
       el("div", {},
         el("h2", {}, editable ? "Mi lista" : "Lista de " + persona),
         el("div", { class: "hi" }, editable ? (c.n - c.listo ? "Te faltan " + (c.n - c.listo) + " cosas por empacar" : "Lista completa") : "Solo puedes mirarla")),
-      el("div", { class: "rings" }, anillo(c.tengo, c.n, "#2f6fab", "Tengo"), anillo(c.listo, c.n, "#3f8f5c", "Empacado"))),
+    ),
+    el("div", { class: "bars" }, barra("tengo", "🏠 Lo tengo", c.tengo, c.n), barra("listo", "🧳 Empacado", c.listo, c.n)),
     seg));
 
   let alguna = false;
