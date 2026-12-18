@@ -179,6 +179,8 @@
   .empty{padding:26px 12px;text-align:center;color:var(--muted)}
   .empty .big{font-size:2.4rem;display:block;margin-bottom:6px}
 
+  .all-w{display:flex;justify-content:flex-end;margin:-4px 2px 8px}
+  .all-t{border:none;background:var(--paper);box-shadow:var(--shadow);border-radius:999px;padding:8px 14px;font-weight:800;font-size:.82rem;color:var(--forest);cursor:pointer}
   .lock{border:none;background:none;color:var(--muted);font-weight:700;font-size:.8rem;cursor:pointer;padding:8px;text-decoration:underline}
   .sub-h{font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 0 8px}
   .add input[type=search]{width:100%;border:2px solid var(--line);border-radius:14px;padding:10px 14px;font:inherit;background:#fff;margin-bottom:10px}
@@ -287,6 +289,8 @@ const BASE_INICIAL = [
   ["ropa8","ropa","Outfit arreglado para las cenas"],
   ["ropa9","ropa","Muda extra por si te mojas (termales o atracciones)"],
   ["zap1","zapatos","Tenis cómodos con buen agarre",true],
+  ["zap3","zapatos","Zapatos bonitos para las cenas"],
+  ["zap4","zapatos","Segundo par de tenis por si se mojan los primeros"],
   ["zap2","zapatos","Chanclas"],
   ["agua1","agua","Vestido de baño",true],
   ["agua2","agua","Toalla de microfibra",true],
@@ -469,13 +473,30 @@ function nav() {
         estado.vista = mia ? "mia" : p; estado.editarSel = false;
         if (!mia) { try { await cargar(); } catch (e) {} }
         render(); window.scrollTo(0, 0);
-      } }, ava(p, true), el("span", {}, mia ? "Yo" : p));
+      } }, ava(p, true), el("span", {}, p));
     }),
     el("button", { class: "switch", title: "Cambiar de persona", "aria-label": "Cambiar de persona", onclick: () => {
       localStorage.removeItem("eje_persona"); estado.yo = null; render(); window.scrollTo(0, 0);
     } }, icon("users")));
 }
 
+function barraTodo() {
+  const b = el("button", { class: "all-t" });
+  const pintar = () => {
+    const secs = [...app.querySelectorAll("section.sec[data-key]")];
+    b.textContent = secs.length && secs.every(x => x.classList.contains("open")) ? "Cerrar todo ▴" : "Abrir todo ▾";
+  };
+  b.addEventListener("click", () => {
+    const secs = [...app.querySelectorAll("section.sec[data-key]")];
+    const abrir = !secs.every(x => x.classList.contains("open"));
+    for (const x of secs) { x.classList.toggle("open", abrir); abrir ? estado.abiertas.add(x.dataset.key) : estado.abiertas.delete(x.dataset.key); }
+    localStorage.setItem("eje_abiertas", JSON.stringify([...estado.abiertas]));
+    pintar();
+  });
+  setTimeout(pintar);
+  app.addEventListener("click", e => { if (e.target.closest(".sec-h")) setTimeout(pintar); });
+  return el("div", { class: "all-w" }, b);
+}
 function toggleSec(key, secEl) {
   if (estado.abiertas.has(key)) estado.abiertas.delete(key); else estado.abiertas.add(key);
   localStorage.setItem("eje_abiertas", JSON.stringify([...estado.abiertas]));
@@ -493,6 +514,7 @@ function pantallaSeleccion(d) {
   const btn = el("button", { class: "btn full" });
   const pintarBtn = () => { btn.textContent = (primera ? "Armar mi lista" : "Guardar cambios") + " · " + sel.size + " cosas"; };
   const contadores = [];
+  app.append(barraTodo());
 
   for (const [sec, nombre, emo] of SECCIONES) {
     const items = BASE.filter(i => i.sec === sec);
@@ -517,12 +539,14 @@ function pantallaSeleccion(d) {
       body.append(el("label", { class: "pick" }, cb, el("span", { class: "box" }, icon("check")),
         el("span", { class: "lbl" }, it.label, it.clave ? el("span", { class: "tag" }, "no olvidar") : null)));
     }
-    const s = el("section", { class: "sec" + (estado.abiertas.has(key) || primera ? " open" : "") });
+    if (!estado.abiertas.has("init:sel")) estado.abiertas.add(key);
+    const s = el("section", { class: "sec" + (estado.abiertas.has(key) ? " open" : ""), "data-key": key });
     s.append(el("button", { class: "sec-h", onclick: () => toggleSec(key, s) },
       el("span", { class: "emo" }, emo), el("span", {}, el("div", { class: "t" }, nombre), cnt), el("span", { class: "chev" }, icon("chev"))), body);
     app.append(s);
     pintarCnt();
   }
+  estado.abiertas.add("init:sel");
   pintarBtn();
   btn.addEventListener("click", () => {
     d.seleccion = BASE.filter(i => sel.has(i.id)).map(i => i.id);
@@ -580,6 +604,7 @@ function pantallaLista(persona, d, editable) {
     seg));
 
   let alguna = false;
+  app.append(barraTodo());
   for (const [sec, nombre, emo] of SECCIONES) {
     const todos = items.filter(i => i.sec === sec);
     let lista = todos;
@@ -589,7 +614,7 @@ function pantallaLista(persona, d, editable) {
     alguna = true;
     const key = "lst:" + sec;
     const hechos = todos.filter(i => d.listo[i.id]).length;
-    const s = el("section", { class: "sec" + (estado.abiertas.has(key) || !estado.abiertas.has("init:" + persona) ? " open" : "") });
+    const s = el("section", { class: "sec" + (estado.abiertas.has(key) || !estado.abiertas.has("init:" + persona) ? " open" : ""), "data-key": key });
     s.append(el("button", { class: "sec-h", onclick: () => toggleSec(key, s) },
       el("span", { class: "emo" }, emo),
       el("span", {}, el("div", { class: "t" }, nombre),
