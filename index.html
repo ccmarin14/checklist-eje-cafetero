@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checklist Eje Cafetero · 26 al 29 dic</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#f4f1ea; --card:#fff; --ink:#1f2a24; --muted:#6b756f; --line:#e3ddd1;
+    --green:#2f7d4f; --green-soft:#e2f1e7; --coffee:#7a4b2a; --coffee-soft:#f3e7dc;
+    --blue:#2563a8; --blue-soft:#e3edf9; --warn:#b45309; --warn-soft:#fdf0dc;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);}
+  header{background:linear-gradient(135deg,#1f5c3a,#2f7d4f);color:#fff;padding:18px 16px 14px;}
+  header h1{margin:0;font-size:1.25rem}
+  header p{margin:4px 0 0;opacity:.85;font-size:.9rem}
+  main{max-width:720px;margin:0 auto;padding:14px 12px 60px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .people{display:grid;gap:10px}
+  .person{font-size:1.1rem;padding:16px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;text-align:left;font-weight:600}
+  .person:hover{border-color:var(--green)}
+  .bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:var(--card);padding:8px 12px;border-radius:999px;cursor:pointer;font-size:.9rem}
+  .tab.on{background:var(--green);color:#fff;border-color:var(--green)}
+  .link{background:none;border:none;color:var(--blue);cursor:pointer;font-size:.9rem;padding:4px}
+  .btn{background:var(--green);color:#fff;border:none;border-radius:10px;padding:12px 16px;font-size:1rem;cursor:pointer;font-weight:600}
+  .btn.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+  .banner{border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:.92rem}
+  .banner.info{background:var(--blue-soft)}
+  .banner.warn{background:var(--warn-soft)}
+  h2{font-size:1rem;margin:16px 4px 8px;color:var(--coffee)}
+  .sel{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-bottom:1px solid var(--line)}
+  .sel:last-child{border-bottom:none}
+  .sel input{width:20px;height:20px;margin-top:1px;accent-color:var(--green)}
+  .tag{font-size:.75rem;background:var(--coffee-soft);color:var(--coffee);border-radius:6px;padding:1px 6px;margin-left:6px;white-space:nowrap}
+  .item{padding:10px 4px;border-bottom:1px solid var(--line)}
+  .item:last-child{border-bottom:none}
+  .row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .label{flex:1 1 200px;font-size:.98rem}
+  .label.done{color:var(--muted);text-decoration:line-through}
+  .pills{display:flex;gap:6px}
+  .pill{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 10px;font-size:.82rem;cursor:pointer;color:var(--muted)}
+  .pill.on.tengo{background:var(--blue-soft);border-color:var(--blue);color:var(--blue);font-weight:600}
+  .pill.on.listo{background:var(--green-soft);border-color:var(--green);color:var(--green);font-weight:600}
+  .pill:disabled{cursor:default}
+  .note{margin-top:6px}
+  .note textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:.9rem;resize:vertical}
+  .note .read{font-size:.88rem;color:var(--muted);background:#faf8f3;border-radius:8px;padding:6px 8px}
+  .progress{display:grid;gap:8px;grid-template-columns:1fr 1fr}
+  .prog{font-size:.85rem;color:var(--muted)}
+  .prog b{color:var(--ink);font-size:1.1rem}
+  .track{height:8px;background:var(--line);border-radius:999px;overflow:hidden;margin-top:4px}
+  .fill{height:100%;background:var(--blue)}
+  .fill.g{background:var(--green)}
+  .add{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .add input,.add select{flex:1 1 160px;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}
+  .status{font-size:.8rem;color:var(--muted)}
+  .filter{display:flex;gap:8px;align-items:center;font-size:.9rem;color:var(--muted)}
+  .muted{color:var(--muted)}
+  .center{text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>Checklist Eje Cafetero</h1>
+  <p>26 al 29 de diciembre · salida 4:00 AM, Punto Clave (metro Industriales)</p>
+</header>
+<main id="app"><p class="muted center">Cargando…</p></main>
+
+<script>
+/* ===== Configuración: pega aquí los datos de tu proyecto de Supabase ===== */
+const SUPABASE_URL = "https://mihezxudxmoebqrgfxkt.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable__Ki1sDSsrWmtLtV_CQAyWA_JnmWuoL9";
+/* ======================================================================== */
+
+const PERSONAS = ["Cristian", "Yaneth", "Eliana"];
+const REVISION = "2026-12-25";
+
+const SECCIONES = [
+  ["antes", "Antes de salir"],
+  ["docs", "Documentos y plata"],
+  ["ruta", "Para la ruta"],
+  ["ropa", "Ropa (4 días)"],
+  ["termales", "Termales (día 1)"],
+  ["cocora", "Filandia, Salento y Cocora (día 1)"],
+  ["parques", "Panaca y Parque del Café (días 2 y 3)"],
+  ["aseo", "Aseo y botiquín"],
+  ["extras", "Extras"],
+  ["propios", "Agregados por mí"]
+];
+
+const BASE = [
+  ["antes1","antes","Transporte a Punto Clave para llegar antes de las 4:00 AM (el metro abre 4:30)",true],
+  ["antes2","antes","Alarma puesta la noche del 25",true],
+  ["docs1","docs","Cédula original",true],
+  ["docs2","docs","Foto de la cédula en el celular"],
+  ["docs3","docs","Voucher o reserva del paquete",true],
+  ["docs4","docs","Carnet de EPS o seguro de viaje"],
+  ["docs5","docs","Tarjetas"],
+  ["docs6","docs","Efectivo en billetes pequeños (entradas, jeeps, puestos)",true],
+  ["docs7","docs","Plata para almuerzos (el paquete no los incluye)",true],
+  ["docs8","docs","Plata para la cabalgata del Parque del Café (opcional, no incluida)"],
+  ["docs9","docs","Celular y cargador",true],
+  ["ruta1","ruta","Desayuno o mecato para la ruta del día 1 (no trae desayuno)"],
+  ["ruta2","ruta","Almohada o cobija pequeña para el bus"],
+  ["ruta3","ruta","Pastilla para el mareo"],
+  ["ruta4","ruta","Snacks para las filas"],
+  ["ropa1","ropa","4–5 camisetas o blusas frescas"],
+  ["ropa2","ropa","2 pantalones cómodos (jean o jogger)"],
+  ["ropa3","ropa","1–2 shorts o faldas"],
+  ["ropa4","ropa","Buso o saco para mañanas y noches",true],
+  ["ropa5","ropa","Cortavientos o poncho impermeable liviano",true],
+  ["ropa6","ropa","Ropa interior y medias para todos los días"],
+  ["ropa7","ropa","Pijama"],
+  ["ropa8","ropa","Outfit arreglado para las cenas"],
+  ["ter1","termales","Vestido de baño (llevar 2)",true],
+  ["ter2","termales","Toalla de microfibra",true],
+  ["ter3","termales","Chanclas"],
+  ["ter4","termales","Bolsa plástica o seca para ropa mojada"],
+  ["ter5","termales","Ropa seca de cambio y buso para después"],
+  ["ter6","termales","Estuche o bolsa impermeable para el celular"],
+  ["coc1","cocora","Tenis cómodos con buen agarre",true],
+  ["coc2","cocora","Gorra o sombrero"],
+  ["coc3","cocora","Gafas de sol"],
+  ["coc4","cocora","Bloqueador solar",true],
+  ["coc5","cocora","Repelente de insectos"],
+  ["coc6","cocora","Morral pequeño"],
+  ["coc7","cocora","Botella de agua"],
+  ["par1","parques","Calzado muy cómodo para caminar",true],
+  ["par2","parques","Muda extra por si las atracciones mojan"],
+  ["par3","parques","Bloqueador (reaplicar)"],
+  ["par4","parques","Power bank"],
+  ["par5","parques","Maleta o bolsa plegable para compras en Quimbaya"],
+  ["ase1","aseo","Cepillo, crema dental y desodorante"],
+  ["ase2","aseo","Shampoo y jabón en tamaño viaje"],
+  ["ase3","aseo","Protector solar, labial con SPF y crema hidratante"],
+  ["ase4","aseo","Medicamentos personales",true],
+  ["ase5","aseo","Analgésico, antidiarreico y curitas"],
+  ["ase6","aseo","Gel antibacterial y toallitas húmedas"],
+  ["ext1","extras","Multitoma o adaptador"],
+  ["ext2","extras","Audífonos"],
+  ["ext3","extras","Bolsas para ropa sucia"]
+].map(([id, sec, label, clave]) => ({ id, sec, label, clave: !!clave }));
+
+/* ---------- utilidades ---------- */
+const app = document.getElementById("app");
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (k === "checked" || k === "disabled") n[k] = !!v;
+    else if (k === "value") n.value = v;
+    else n.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null) n.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return n;
+}
+function hoy() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function vacia() { return { armada: false, seleccion: [], propios: [], tengo: {}, listo: {}, notas: {} }; }
+function itemsDe(data) {
+  const sel = new Set(data.seleccion || []);
+  return [...BASE.filter(i => sel.has(i.id)), ...(data.propios || []).map(p => ({ ...p, sec: "propios" }))];
+}
+
+/* ---------- datos ---------- */
+const configOk = SUPABASE_URL.startsWith("https://") && !SUPABASE_ANON_KEY.startsWith("PEGA");
+const sb = configOk && window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+const estado = {
+  yo: localStorage.getItem("eje_persona") || null,
+  vista: "mia",          // "mia" | nombre de otra persona
+  listas: {},            // persona -> data
+  soloFalta: false,
+  guardado: ""
+};
+
+async function cargar() {
+  const { data, error } = await sb.from("listas").select("persona,data");
+  if (error) throw error;
+  estado.listas = {};
+  for (const r of data || []) estado.listas[r.persona] = r.data;
+}
+
+let timer = null;
+function guardar() {
+  estado.guardado = "Guardando…";
+  pintarEstado();
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const { error } = await sb.from("listas").upsert({
+      persona: estado.yo, data: estado.listas[estado.yo], updated_at: new Date().toISOString()
+    });
+    estado.guardado = error ? "No se pudo guardar, revisa la conexión" : "Guardado";
+    pintarEstado();
+  }, 500);
+}
+function pintarEstado() {
+  const s = document.getElementById("status");
+  if (s) s.textContent = estado.guardado;
+}
+function miData() {
+  if (!estado.listas[estado.yo]) estado.listas[estado.yo] = vacia();
+  return estado.listas[estado.yo];
+}
+
+/* ---------- pantallas ---------- */
+function render() {
+  app.replaceChildren();
+  if (!configOk) {
+    app.append(el("div", { class: "card" },
+      el("b", {}, "Falta configurar Supabase."),
+      el("p", { class: "muted" }, "Abre index.html y pega la URL y la anon key de tu proyecto en las dos líneas de configuración.")));
+    return;
+  }
+  if (!estado.yo) return pantallaPersona();
+  app.append(barra());
+  if (estado.vista === "mia") {
+    const d = miData();
+    if (!d.armada) pantallaSeleccion(d); else pantallaLista(estado.yo, d, true);
+  } else {
+    const d = estado.listas[estado.vista];
+    if (!d || !d.armada) app.append(el("div", { class: "card muted" }, estado.vista + " todavía no ha armado su lista."));
+    else pantallaLista(estado.vista, d, false);
+  }
+}
+
+function pantallaPersona() {
+  app.append(el("div", { class: "card" },
+    el("p", {}, "¿Quién eres?"),
+    el("div", { class: "people" },
+      PERSONAS.map(p => el("button", { class: "person", onclick: () => {
+        estado.yo = p; estado.vista = "mia"; localStorage.setItem("eje_persona", p); render();
+      } }, p)))));
+}
+
+function barra() {
+  const otros = PERSONAS.filter(p => p !== estado.yo);
+  return el("div", { class: "bar" },
+    el("div", { class: "tabs" },
+      el("button", { class: "tab" + (estado.vista === "mia" ? " on" : ""), onclick: () => { estado.vista = "mia"; render(); } }, "Mi lista (" + estado.yo + ")"),
+      otros.map(p => el("button", { class: "tab" + (estado.vista === p ? " on" : ""), onclick: async () => {
+        estado.vista = p; try { await cargar(); } catch (e) {} render();
+      } }, p))),
+    el("button", { class: "link", onclick: () => { localStorage.removeItem("eje_persona"); estado.yo = null; render(); } }, "Cambiar de persona"));
+}
+
+function pantallaSeleccion(d) {
+  const sel = new Set(d.seleccion.length ? d.seleccion : BASE.filter(i => i.clave).map(i => i.id));
+  app.append(el("div", { class: "banner info" },
+    "Paso 1: marca lo que tú necesitas llevar. Lo importante ya viene marcado. Después puedes agregar cosas tuyas y cambiar la selección cuando quieras."));
+  const card = el("div", { class: "card" });
+  for (const [sec, nombre] of SECCIONES) {
+    const items = BASE.filter(i => i.sec === sec);
+    if (!items.length) continue;
+    card.append(el("h2", {}, nombre));
+    for (const it of items) {
+      const cb = el("input", { type: "checkbox", checked: sel.has(it.id), onchange: e => { e.target.checked ? sel.add(it.id) : sel.delete(it.id); } });
+      card.append(el("label", { class: "sel" }, cb, el("span", {}, it.label, it.clave ? el("span", { class: "tag" }, "no olvidar") : null)));
+    }
+  }
+  app.append(card);
+  app.append(el("button", { class: "btn", onclick: () => {
+    d.seleccion = BASE.filter(i => sel.has(i.id)).map(i => i.id);
+    d.armada = true;
+    guardar(); render(); window.scrollTo(0, 0);
+  } }, "Armar mi lista"));
+}
+
+function pantallaLista(persona, d, editable) {
+  const items = itemsDe(d);
+  const n = items.length;
+  const nTengo = items.filter(i => d.tengo[i.id]).length;
+  const nListo = items.filter(i => d.listo[i.id]).length;
+
+  const esRevision = hoy() >= REVISION;
+  app.append(el("div", { class: "banner " + (esRevision ? "warn" : "info") },
+    esRevision
+      ? "Hoy es la revisión: antes de dormir, marca «Empacado» en cada cosa que ya esté en la maleta, cargada o retirada."
+      : "«Lo tengo» = ya lo tienes en casa. «Empacado» = ya está en la maleta. La revisión final es el 25 de diciembre en la noche."));
+
+  app.append(el("div", { class: "card" },
+    el("div", { class: "progress" },
+      el("div", { class: "prog" }, "Lo tengo ", el("b", {}, nTengo + "/" + n), el("div", { class: "track" }, el("div", { class: "fill", style: "width:" + (n ? nTengo / n * 100 : 0) + "%" }))),
+      el("div", { class: "prog" }, "Empacado ", el("b", {}, nListo + "/" + n), el("div", { class: "track" }, el("div", { class: "fill g", style: "width:" + (n ? nListo / n * 100 : 0) + "%" })))),
+    el("div", { class: "row", style: "margin-top:10px" },
+      el("label", { class: "filter" }, el("input", { type: "checkbox", checked: estado.soloFalta, onchange: e => { estado.soloFalta = e.target.checked; render(); } }), "Solo lo que falta empacar"),
+      editable ? el("span", { id: "status", class: "status" }, estado.guardado) : el("span", { class: "status" }, "Solo lectura"))));
+
+  const card = el("div", { class: "card" });
+  for (const [sec, nombre] of SECCIONES) {
+    let lista = items.filter(i => i.sec === sec);
+    if (estado.soloFalta) lista = lista.filter(i => !d.listo[i.id]);
+    if (!lista.length) continue;
+    card.append(el("h2", {}, nombre));
+    for (const it of lista) card.append(filaItem(it, d, editable));
+  }
+  if (!card.childNodes.length) card.append(el("p", { class: "muted center" }, estado.soloFalta ? "Todo empacado." : "Lista vacía."));
+  app.append(card);
+
+  if (editable) {
+    const input = el("input", { type: "text", placeholder: "Agregar algo mío (ej. naproxeno)", maxlength: "120" });
+    app.append(el("div", { class: "card" },
+      el("b", {}, "Agregar algo que no está"),
+      el("div", { class: "add" }, input,
+        el("button", { class: "btn", onclick: () => {
+          const t = input.value.trim();
+          if (!t) return;
+          d.propios.push({ id: "p" + Date.now(), label: t });
+          guardar(); render();
+        } }, "Agregar"))));
+    app.append(el("button", { class: "btn sec", onclick: () => { d.armada = false; render(); window.scrollTo(0, 0); } }, "Cambiar lo que escogí"));
+  }
+}
+
+function filaItem(it, d, editable) {
+  const wrap = el("div", { class: "item" });
+  const pill = (campo, texto) => el("button", {
+    class: "pill " + campo + (d[campo][it.id] ? " on" : ""),
+    disabled: !editable,
+    onclick: () => { d[campo][it.id] = !d[campo][it.id]; guardar(); render(); }
+  }, texto);
+
+  const nota = d.notas[it.id] || "";
+  const notaBox = el("div", { class: "note" });
+  if (editable) {
+    const abierta = !!nota;
+    const ta = el("textarea", { placeholder: "Nota (opcional)", maxlength: "300", value: nota,
+      oninput: e => { d.notas[it.id] = e.target.value; guardar(); } });
+    if (!abierta) notaBox.style.display = "none";
+    notaBox.append(ta);
+  } else if (nota) {
+    notaBox.append(el("div", { class: "read" }, nota));
+  }
+
+  const acciones = el("div", { class: "pills" }, pill("tengo", "Lo tengo"), pill("listo", "Empacado"));
+  if (editable) {
+    acciones.append(el("button", { class: "pill", onclick: () => {
+      notaBox.style.display = notaBox.style.display === "none" ? "" : "none";
+    } }, "Nota"));
+    if (it.sec === "propios") acciones.append(el("button", { class: "pill", title: "Quitar", onclick: () => {
+      d.propios = d.propios.filter(p => p.id !== it.id);
+      delete d.tengo[it.id]; delete d.listo[it.id]; delete d.notas[it.id];
+      guardar(); render();
+    } }, "Quitar"));
+  }
+
+  wrap.append(el("div", { class: "row" },
+    el("span", { class: "label" + (d.listo[it.id] ? " done" : "") }, it.label, it.clave ? el("span", { class: "tag" }, "no olvidar") : null),
+    acciones), notaBox);
+  return wrap;
+}
+
+/* ---------- inicio ---------- */
+(async () => {
+  if (!configOk) return render();
+  if (!sb) { app.replaceChildren(el("div", { class: "card" }, "No cargó la librería de Supabase. Revisa la conexión y recarga.")); return; }
+  try { await cargar(); }
+  catch (e) { app.replaceChildren(el("div", { class: "card" }, "No pude leer las listas. Revisa que corriste el SQL en Supabase.")); return; }
+  if (estado.yo && !PERSONAS.includes(estado.yo)) estado.yo = null;
+  render();
+})();
+</script>
+</body>
+</html>
