@@ -79,6 +79,10 @@
   .pb{position:relative;height:16px;border-radius:999px;background:var(--line);margin-top:6px;overflow:visible}
   .pb i{display:block;height:100%;border-radius:999px;transition:width .7s cubic-bezier(.2,.8,.2,1);min-width:16px}
   .pb.tengo i{background:linear-gradient(90deg,#7fb2e0,#2f6fab)}
+  .pb.hecho i{background:linear-gradient(90deg,#f6cf8a,#e09a2c)}
+  .tg.hecho.on{background:var(--sun-soft);border-color:var(--sun);color:#9a5b00}
+  .item.pend .lbl::before{content:"☐ ";color:var(--sun)}
+  .item.pend.packed .lbl::before{content:"☑ "}
   .pb.listo i{background:linear-gradient(90deg,#8fd0a1,#2f7d4f)}
   .pb .rider{position:absolute;top:50%;transform:translate(-50%,-55%);font-size:1.35rem;transition:left .7s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 2px 2px rgba(0,0,0,.15))}
   .pb .goal{position:absolute;right:-4px;top:50%;transform:translate(50%,-55%);font-size:1.2rem}
@@ -264,10 +268,10 @@ const SECCIONES = [
 ];
 
 const BASE_INICIAL = [
-  ["antes1","antes","Transporte a Punto Clave para llegar antes de las 4:00 AM (el metro abre 4:30)",true],
-  ["antes2","antes","Alarma puesta la noche del 25",true],
+  ["antes1","antes","Transporte a Punto Clave para llegar antes de las 4:00 AM (el metro abre 4:30)",true,"pendiente"],
+  ["antes2","antes","Alarma puesta la noche del 25",true,"pendiente"],
   ["docs1","docs","Cédula original",true],
-  ["docs2","docs","Foto de la cédula en el celular"],
+  ["docs2","docs","Foto de la cédula en el celular",false,"pendiente"],
   ["docs3","docs","Voucher o reserva del paquete",true],
   ["docs4","docs","Carnet de EPS o seguro de viaje"],
   ["docs5","docs","Tarjetas"],
@@ -312,7 +316,7 @@ const BASE_INICIAL = [
   ["ase4","aseo","Gel antibacterial y toallitas húmedas"],
   ["bot1","botiquin","Medicamentos personales",true],
   ["bot2","botiquin","Analgésico, antidiarreico y curitas"]
-].map(([id, sec, label, clave]) => ({ id, sec, label, clave: !!clave }));
+].map(([id, sec, label, clave, tipo]) => ({ id, sec, label, clave: !!clave, tipo: tipo === "pendiente" ? "pendiente" : "cosa" }));
 let BASE = BASE_INICIAL;
 
 /* ---------- utilidades ---------- */
@@ -358,9 +362,12 @@ function itemsDe(data) {
   return [...BASE.filter(i => sel.has(i.id)), ...data.propios.map(p => ({ ...p, sec: "propios" }))];
 }
 function ava(p, sm) { return el("span", { class: "ava" + (sm ? " sm" : ""), style: { "--c": COLOR[p] } }, p[0]); }
+const esPend = it => it.tipo === "pendiente";
+const hecho = (d, it) => !!(d.listo[it.id] || d.tengo[it.id]);
 function contar(d) {
-  const it = itemsDe(d);
-  return { n: it.length, tengo: it.filter(i => d.tengo[i.id]).length, listo: it.filter(i => d.listo[i.id]).length };
+  const it = itemsDe(d), cosas = it.filter(i => !esPend(i)), pend = it.filter(esPend);
+  const listo = cosas.filter(i => d.listo[i.id]).length, hechos = pend.filter(i => hecho(d, i)).length;
+  return { n: cosas.length, tengo: cosas.filter(i => d.tengo[i.id]).length, listo, np: pend.length, hechos, total: it.length, ok: listo + hechos };
 }
 
 /* ---------- cuenta regresiva ---------- */
@@ -395,7 +402,7 @@ async function cargar() {
   estado.listas = {};
   for (const r of data || []) estado.listas[r.persona] = normal(r.data);
   const b = await sb.from("base").select("data").maybeSingle();
-  if (!b.error && b.data && Array.isArray(b.data.data.items)) BASE = b.data.data.items.map(i => ({ id: String(i.id), sec: String(i.sec), label: String(i.label), clave: !!i.clave }));
+  if (!b.error && b.data && Array.isArray(b.data.data.items)) BASE = b.data.data.items.map(i => ({ id: String(i.id), sec: String(i.sec), label: String(i.label), clave: !!i.clave, tipo: i.tipo === "pendiente" ? "pendiente" : "cosa" }));
 }
 function miData() {
   if (!estado.listas[estado.yo]) estado.listas[estado.yo] = vacia();
@@ -432,7 +439,7 @@ function render(keepScroll) {
     const dv = estado.listas[vp];
     const stick = el("div", { class: "stick" }, nav());
     if (dv && dv.armada && !estado.editarSel) {
-      const c = contar(dv), pct = c.n ? Math.round(c.listo / c.n * 100) : 0;
+      const c = contar(dv), pct = c.total ? Math.round(c.ok / c.total * 100) : 0;
       stick.append(el("div", { class: "slim" }, el("span", {}, (vp === estado.yo ? "Tu maleta" : "Maleta de " + vp)), el("span", { class: "tr" }, el("i", { style: { width: pct + "%" } })), el("span", {}, pct + "%")));
     }
     app.append(stick);
@@ -457,7 +464,7 @@ function pantallaPersona() {
     el("div", { class: "people" }, PERSONAS.map(p => {
       const d = estado.listas[p];
       let st = "Todavía no arma su lista", pct = 0;
-      if (d && d.armada) { const c = contar(d); st = c.listo + " de " + c.n + " cosas empacadas"; pct = c.n ? c.listo / c.n * 100 : 0; }
+      if (d && d.armada) { const c = contar(d); st = c.ok + " de " + c.total + " listas"; pct = c.total ? c.ok / c.total * 100 : 0; }
       return el("button", { class: "person", style: { "--c": COLOR[p] }, onclick: () => {
         estado.yo = p; estado.vista = "mia"; localStorage.setItem("eje_persona", p); render(); window.scrollTo(0, 0);
       } }, ava(p), el("span", { style: { flex: "1" } }, el("div", { class: "nm" }, p), el("div", { class: "st" }, st), el("div", { class: "pmini" }, el("i", { style: { width: pct + "%" } }))), el("span", { class: "go" }, "›"));
@@ -578,7 +585,7 @@ function anillo(val, n, color, txt) {
 
 function mensajeDia(c, editable, persona) {
   const h = hoyBogota();
-  if (c.n && c.listo === c.n) return el("div", { class: "note-b ok" }, el("span", { class: "ic" }, "🎉"), el("div", {}, el("b", {}, editable ? "¡Todo empacado!" : persona + " ya tiene todo empacado"), "Solo falta dormir temprano y salir a las 4:00 AM."));
+  if (c.total && c.ok === c.total) return el("div", { class: "note-b ok" }, el("span", { class: "ic" }, "🎉"), el("div", {}, el("b", {}, editable ? "¡Todo empacado!" : persona + " ya tiene todo empacado"), "Solo falta dormir temprano y salir a las 4:00 AM."));
   if (h === REVISION) return el("div", { class: "note-b warn" }, el("span", { class: "ic" }, "🧳"), el("div", {}, el("b", {}, "Hoy es la revisión final"), "Antes de dormir, marca «Empacado» en cada cosa que ya esté en la maleta, cargada o retirada."));
   if (h < REVISION) return el("div", { class: "note-b info" }, el("span", { class: "ic" }, "💡"), el("div", {}, el("b", {}, "Dos pasos por cada cosa"), "«Lo tengo» es que ya la tienes en casa. «Empacado» es que ya está en la maleta. La revisión final es el 25 en la noche."));
   return null;
@@ -598,27 +605,27 @@ function pantallaLista(persona, d, editable) {
     el("div", { class: "summary" },
       el("div", {},
         el("h2", {}, editable ? "Mi lista" : "Lista de " + persona),
-        el("div", { class: "hi" }, editable ? (c.n - c.listo ? "Te faltan " + (c.n - c.listo) + " cosas por empacar" : "Lista completa") : "Solo puedes mirarla")),
+        el("div", { class: "hi" }, editable ? (c.total - c.ok ? "Te faltan " + (c.total - c.ok) + " por completar" : "Lista completa") : "Solo puedes mirarla")),
     ),
-    el("div", { class: "bars" }, barra("tengo", "🏠 Lo tengo", c.tengo, c.n), barra("listo", "🧳 Empacado", c.listo, c.n)),
+    el("div", { class: "bars" }, c.np ? barra("hecho", "✅ Pendientes hechos", c.hechos, c.np) : null, barra("tengo", "🏠 Lo tengo", c.tengo, c.n), barra("listo", "🧳 Empacado", c.listo, c.n)),
     seg));
 
   let alguna = false;
   app.append(barraTodo());
-  for (const [sec, nombre, emo] of SECCIONES) {
-    const todos = items.filter(i => i.sec === sec);
+  for (const [sec, nombre, emo] of [["pend", "Por hacer antes de salir", "✅"], ...SECCIONES]) {
+    const todos = sec === "pend" ? items.filter(esPend) : items.filter(i => i.sec === sec && !esPend(i));
     let lista = todos;
-    if (estado.filtro === "conseguir") lista = lista.filter(i => !d.tengo[i.id]);
-    if (estado.filtro === "empacar") lista = lista.filter(i => !d.listo[i.id]);
+    if (estado.filtro === "conseguir") lista = lista.filter(i => esPend(i) ? !hecho(d, i) : !d.tengo[i.id]);
+    if (estado.filtro === "empacar") lista = lista.filter(i => esPend(i) ? !hecho(d, i) : !d.listo[i.id]);
     if (!lista.length) continue;
     alguna = true;
     const key = "lst:" + sec;
-    const hechos = todos.filter(i => d.listo[i.id]).length;
+    const hechos = todos.filter(i => esPend(i) ? hecho(d, i) : d.listo[i.id]).length;
     const s = el("section", { class: "sec" + (estado.abiertas.has(key) || !estado.abiertas.has("init:" + persona) ? " open" : ""), "data-key": key });
     s.append(el("button", { class: "sec-h", onclick: () => toggleSec(key, s) },
       el("span", { class: "emo" }, emo),
       el("span", {}, el("div", { class: "t" }, nombre),
-        el("div", { class: "c" }, hechos + " de " + todos.length + " empacadas"),
+        el("div", { class: "c" }, hechos + " de " + todos.length + (sec === "pend" ? " hechos" : " empacadas")),
         el("div", { class: "minibar" }, el("i", { style: { width: (todos.length ? hechos / todos.length * 100 : 0) + "%" } }))),
       el("span", { class: "chev" }, icon("chev"))),
       el("div", { class: "sec-b" }, lista.map(it => filaItem(it, d, editable))));
@@ -626,6 +633,7 @@ function pantallaLista(persona, d, editable) {
   }
   if (!estado.abiertas.has("init:" + persona)) {
     for (const [sec] of SECCIONES) estado.abiertas.add("lst:" + sec);
+    estado.abiertas.add("lst:pend");
     estado.abiertas.add("init:" + persona);
     localStorage.setItem("eje_abiertas", JSON.stringify([...estado.abiertas]));
   }
@@ -694,7 +702,7 @@ function pantallaAdmin() {
   const A = estado.admin;
   app.append(el("div", { class: "note-b warn" }, el("span", { class: "ic" }, "🔓"), el("div", {},
     el("b", {}, "Editando la lista general"),
-    "Lo que cambies aquí lo ven los tres. Las cosas nuevas aparecen en «¿Falta algo?» para que cada uno las agregue. Si borras algo, desaparece de todas las listas.")));
+    "Lo que cambies aquí lo ven los tres. «Cosa» lleva Lo tengo y Empacado; «Pendiente» lleva solo Hecho y sale arriba en «Por hacer antes de salir». Las cosas nuevas aparecen en «¿Falta algo?» para que cada uno las agregue. Si borras algo, desaparece de todas las listas.")));
   for (const [sec, nombre, emo] of SECCIONES) {
     if (sec === "propios") continue;
     const items = A.items.filter(i => i.sec === sec);
@@ -705,6 +713,8 @@ function pantallaAdmin() {
         el("div", { class: "adm-r" },
           el("select", { "aria-label": "Sección", onchange: e => { it.sec = e.target.value; render(true); } },
             SECCIONES.filter(x => x[0] !== "propios").map(([k, n]) => { const o = el("option", { value: k }, n); o.selected = k === it.sec; return o; })),
+          el("select", { "aria-label": "Tipo", class: "tipo", onchange: e => { it.tipo = e.target.value; } },
+            [["cosa", "🧳 Cosa (tengo / empacado)"], ["pendiente", "✅ Pendiente (hecho)"]].map(([k, n]) => { const o = el("option", { value: k }, n); o.selected = (it.tipo || "cosa") === k; return o; })),
           el("label", { class: "chk" }, el("input", { type: "checkbox", checked: it.clave, onchange: e => { it.clave = e.target.checked; } }), "No olvidar"),
           el("button", { class: "tg del", title: "Borrar", "aria-label": "Borrar " + it.label, onclick: () => {
             if (!confirm("¿Borrar «" + it.label + "» de la lista general?")) return;
@@ -712,7 +722,7 @@ function pantallaAdmin() {
           } }, icon("trash")))));
     }
     body.append(el("button", { class: "tg ghost", style: { marginTop: "6px" }, onclick: () => {
-      A.items.push({ id: "g" + Date.now().toString(36), sec, label: "", clave: false }); render(true);
+      A.items.push({ id: "g" + Date.now().toString(36), sec, label: "", clave: false, tipo: "cosa" }); render(true);
       const ins = app.querySelectorAll(".adm input[type=text]"); const last = [...ins].find(x => !x.value); if (last) last.focus();
     } }, icon("plus"), "Agregar aquí"));
     const s = el("section", { class: "sec open" }, el("div", { class: "sec-h" }, el("span", { class: "emo" }, emo),
@@ -744,7 +754,8 @@ function confeti() {
 }
 
 function filaItem(it, d, editable) {
-  const wrap = el("div", { class: "item" + (d.listo[it.id] ? " packed" : "") });
+  const pend = esPend(it);
+  const wrap = el("div", { class: "item" + (pend ? " pend" : "") + ((pend ? hecho(d, it) : d.listo[it.id]) ? " packed" : "") });
   const nota = d.notas[it.id] || "";
   const notaBox = el("div", { class: "nt" });
   let notaBtn = null;
@@ -758,20 +769,23 @@ function filaItem(it, d, editable) {
   } else if (nota) notaBox.append(el("div", { class: "read" }, nota));
   else notaBox.hidden = true;
 
-  const tg = (campo, ico, texto) => el("button", {
-    class: "tg " + campo + (d[campo][it.id] ? " on" : ""), disabled: !editable, "aria-pressed": d[campo][it.id] ? "true" : "false",
+  const tg = (campo, ico, texto) => { const on = campo === "hecho" ? hecho(d, it) : !!d[campo][it.id]; return el("button", {
+    class: "tg " + campo + (on ? " on" : ""), disabled: !editable, "aria-pressed": on ? "true" : "false",
     onclick: () => {
-      const antes = contar(d).listo === contar(d).n;
-      d[campo][it.id] = !d[campo][it.id];
-      if (campo === "listo" && d.listo[it.id]) d.tengo[it.id] = true;
+      const c0 = contar(d), antes = c0.ok === c0.total;
+      if (campo === "hecho") { const v = !hecho(d, it); d.listo[it.id] = v; d.tengo[it.id] = v; }
+      else {
+        d[campo][it.id] = !d[campo][it.id];
+        if (campo === "listo" && d.listo[it.id]) d.tengo[it.id] = true;
+      }
       guardar();
       const c = contar(d);
-      if (!antes && c.n && c.listo === c.n) confeti();
+      if (!antes && c.total && c.ok === c.total) confeti();
       render(true);
     }
-  }, icon(ico), texto);
+  }, icon(ico), texto); };
 
-  const acts = el("div", { class: "acts" }, tg("tengo", "home", "Lo tengo"), tg("listo", "bag", "Empacado"));
+  const acts = el("div", { class: "acts" }, pend ? tg("hecho", "check", "Hecho") : [tg("tengo", "home", "Lo tengo"), tg("listo", "bag", "Empacado")]);
   if (editable) {
     notaBtn = el("button", { class: "tg ghost" + (nota ? " has" : ""), onclick: () => { notaBox.hidden = !notaBox.hidden; if (!notaBox.hidden) notaBox.firstChild.focus(); } }, icon("note"), "Nota");
     acts.append(notaBtn);
